@@ -1,10 +1,13 @@
-# Oracle validation for the WIP adapter
+# Historical record — Oracle validation for the WIP adapter
+
+This file describes an earlier experiment. See the [current comparison](../README.md#comparison-with-original-benchmark-parity) for the fresh paired runs. The historical findings are preserved below.
+
 
 Historical Oracle baseline: **PASS — 72/72 tasks at reward 1.0, 1,474/1,474 cells passed, zero exceptions, zero retries.**
 
 The final `oracle-full` run started at 2026-11-18 02:16:47 and finished at 03:16:56 (America/Los_Angeles). Every included task completed exactly once; there are no exclusions, skipped cells or duplicate tasks.
 
-Current acceptance status: **NOT READY**. The negative integrity check failed in both evaluators, and model parity uses a mixed-driver cohort. See [acceptance findings](acceptance.md). Oracle success does not establish tamper resistance.
+Acceptance status at the time: **NOT READY**. The negative integrity check failed in both evaluators, and model parity uses a mixed-driver cohort. See [acceptance findings](acceptance.md). Oracle success does not establish tamper resistance.
 
 ## Fixed inputs
 

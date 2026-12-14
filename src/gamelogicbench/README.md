@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Work in progress — paired rerun pending.** The adapter generates 72 tasks and 1,474 scenario/seed cells. [Dataset PR #302](https://github.com/harbor-framework/harbor-datasets/pull/302) contains the 72 proposed registry tasks. The [recorded Oracle run](validation/release-72-github-oracle.json) passed all 72 tasks. The agent comparison below remains provisional.
+**Three paired rounds completed.** The adapter generates 72 tasks and 1,474 scenario/seed cells. [Dataset PR #302](https://github.com/harbor-framework/harbor-datasets/pull/302) contains the 72 proposed registry tasks. The [recorded Oracle run](validation/release-72-github-oracle.json) passed all 72 tasks. See the [new comparison](#comparison-with-original-benchmark-parity) for results and the gateway limitation.
 
 Build private Harbor task directories from pinned local GameLogicBench checkouts. The adapter source contains the generator and integration code. It does not distribute upstream games, judges or reference solutions.
 
@@ -76,52 +76,40 @@ Use `--limit N` to select a sorted prefix and `--overwrite` to regenerate tasks 
 
 ## Comparison with Original Benchmark (Parity)
 
-### Paired rerun plan
+The comparison uses [24 fixed tasks](src/gamelogicbench/parity_task_ids.txt) out of 72, with 10 atom, 8 combo and 6 repo tasks. The first 20 were selected by ranking SHA-256 hashes of `gamelogicbench-parity-release-51:<task_id>` within each task category. Four additions cover rendered lighting, live character physics and single-module and multi-file replacement.
 
-Use the [fixed 24 tasks](src/gamelogicbench/parity_task_ids.txt) (10 atom, 8 combo, 6 repo, 507 cells per side per round). The earlier 8/8/8 sample below is a different cohort. Freeze the [original harness](https://github.com/NJU-LINK/GameLogicBench/tree/979cd919689c8bba021ef56808887bc58e49f3db) and [tasks](https://github.com/NJU-LINK/GameLogicBench-Tasks/tree/fcc0b01fcc2fd2d95998478152222e6ab916fcdf). Follow the [paired run procedure](validation/paired-run.md). The agent classification and parity evidence PR remain pending. Cost is unknown.
-
-### Provisional comparison on the current task list
-
-The previous comparison combined two sources of results. The earlier
-20 tasks were drawn from the 51-task release by ranking SHA-256 hashes of
-`gamelogicbench-parity-release-51:<task_id>` within each task category. We reused
-those rounds after rescoring 60 saved Harbor submissions with the expansion
-verifier. All 1,314 case verdicts match. The four additions cover rendered lighting,
-live character physics, a single-module replacement, and a multi-file replacement.
-Each addition ran on both sides three times through the reviewer API.
-
-Both sides used Codex 0.144.1 with GPT-5 mini, high reasoning effort and a
-3,600-second active solve budget. The overall pass-rate ranges meet at 8.33%.
-The scores below are means with sample standard errors.
+We ran a six-task calibration on both sides and excluded it from the scores. Each of three subsequent rounds used 24 fresh solves per side and 507 cells per side. This yields 144 scored solves and 3,042 cell verdicts. No historical scores or cross-grades enter the metrics.
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Performance | Harbor Performance |
 | --- | --- | --- | ---: | ---: | --- | --- |
-| codex@0.144.1 | gpt-5-mini | Task pass rate (%) | 3 per side | 24/72 (33.3%) | 11.1111 ± 1.3889 | 6.9444 ± 1.3889 |
+| codex@0.144.1 | gpt-5-mini | Task pass rate (%) | 3 per side | 24/72 (33.3%) | 15.2778 ± 2.7778 | 12.5000 ± 4.1667 |
 
-Generate the [fixed 24-task subset](src/gamelogicbench/parity_task_ids.txt)
-from the pinned checkouts. This example starts the Harbor side only. The reviewer gateway advertises the floating alias `gpt-5-mini`. Record that limitation explicitly. No dated model snapshot has been confirmed. Keep credentials outside the repository.
+Scores are mean ± sample SEM in percentage points. Original rounds scored 12.50%, 20.83%, 12.50%. Harbor rounds scored 16.67%, 16.67%, 4.17%. All four observed score ranges overlap. Neither side solved a repo task, so that category alone provides little information about equivalence. [Per-category results](validation/paired-evidence/results_collection/metrics.json)
+
+**Model provenance.** Both sides used the same Codex binary, gateway, model name, high effort, 3,600-second solve budget and stdin prompts. The gateway exposed only `gpt-5-mini`. We could not independently confirm a dated backend snapshot. Matching score ranges address the statistical criterion only.
+
+**Execution records.** The original [harness](https://github.com/NJU-LINK/GameLogicBench/tree/979cd919689c8bba021ef56808887bc58e49f3db) and [tasks](https://github.com/NJU-LINK/GameLogicBench-Tasks/tree/fcc0b01fcc2fd2d95998478152222e6ab916fcdf) are pinned. The launcher, runtime image and generated task digests were identical across all three scored rounds. The offline checker was updated to verify two native VM clock discrepancies using [host timestamps and hashes](validation/paired-evidence/results_collection/clock-evidence.json). Only previously unstarted tasks were launched after a pause. We retained every attempt.
+
+**Evaluator check.** 6 pairs produced different whole-task rewards. Each saved answer was graded by the opposite evaluator. All 218 cell verdicts agreed with the first evaluation of that answer. [Cross-grading summary](validation/paired-evidence/results_collection/crossgrade.json)
+
+[Reproduction procedure](validation/paired-run.md) · [Reviewed trial records](validation/paired-evidence/README.md) · [Verified Hugging Face mirror](https://huggingface.co/datasets/WentianShaw/gamelogicbench-harbor-parity/tree/fb52f9b2e0fcea1d7d7354fc893e48085d8e7c35/runs/2026-12-14/adapters/gamelogicbench)
+
+The shared dataset rejected both pushes to [draft #363](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/363). Its existing 1,347,979 files already exceed the one-million-file cap. The 33 new files would bring the total to 1,348,012. The draft contains no results, so `parity_pr` stays null. The linked public mirror and this PR contain the same reviewed files.
+
+To reproduce the comparison, prepare the runtime and calibration as described in the procedure above. The stage commands with `--execute` call the configured model provider.
 
 ```bash
 uv run gamelogicbench --harness-dir "$GLB_HARNESS" --tasks-dir "$GLB_TASKS" \
-  --output-dir ../../datasets/gamelogicbench-parity --split parity \
-  --allow-host app.ppapi.ai --runtime-image gamelogicbench-parity:codex-0.144.1
-
-harbor run -c run_gamelogicbench_parity.yaml --job-name gamelogicbench-parity-round-1
+  --split parity --output-dir "$WORK/paired-tasks" \
+  --allow-host app.ppapi.ai --runtime-image glb-review:codex-0.144.1
+for stage in round-1 round-2 round-3; do
+  uv run python validation/run_stage.py "$WORK" "$stage" --execute || break
+done
+uv run python -m gamelogicbench.paired report "$WORK/paired-tasks" \
+  --run "$WORK/formal" --checked-pilot "$WORK/experiment/pilot"
 ```
 
-### Earlier 8/8/8 comparison (different tasks and mixed drivers)
-
-The historical provisional cohort contains three paired runs on 24 tasks (8 atom / 8 combo / 8 repo, 472 cells per run). Scores are mean ± sample SEM; all per-kind and overall run-score ranges overlap. The Harbor cohort mixes driver revisions, so these observations are not final frozen-configuration parity confirmation.
-
-All seven historical whole-task disagreement pairs were cross-graded in the opposite evaluator: **14 submissions, 294/294 matching cell verdicts**. These replays describe the historical cohort. See [acceptance findings](validation/acceptance.md) and [cross-grade evidence](validation/crossgrade-disagreements.json).
-
-The pilot is excluded. Model-budget timeouts are retained and judged; four unusable attempts are archived and replaced. Counting the oversized-tool-argument attempt's original zero leaves the reported aggregate unchanged. See the linked reproduction notes for the complete policy and driver history.
-
-| Agent | Model | Metric | Number of Runs | Dataset Size | Original Performance | Harbor Performance |
-| --- | --- | --- | ---: | ---: | --- | --- |
-| codex@0.144.1 | gpt-5-mini | Task pass rate (%) | 3 per side | 24/72 (33.3%) | 13.8889 ± 2.7778 | 18.0556 ± 3.6747 |
-
-See [per-run and per-task summaries](validation/parity-results.json), [the historical task list](validation/parity_task_ids.historical.txt), and [historical reproduction instructions](validation/parity-reproduction.md). The historical experiment ran in Colima Linux.
+The earlier [20+4 comparison](validation/release-72-parity/README.md) and [8/8/8 sample](validation/acceptance.md) remain for provenance. Neither contributes to the table above.
 
 ## Notes & Caveats
 

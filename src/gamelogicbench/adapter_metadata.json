@@ -28,10 +28,14 @@
         "added_agents": [
           "None"
         ],
-        "parity_matching_agents": [],
-        "parity_unmatching_agents": [],
+        "parity_matching_agents": [
+          "codex@0.144.1+gpt-5-mini"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
         "parity_costs": null,
-        "notes": "The adapter generates 72 tasks from the licensed upstream revisions. Dataset PR #302 proposes all 72 for registration. The 24-task results are provisional. Agent classification awaits a fresh paired comparison."
+        "notes": "Dataset PR #302 proposes 72 tasks. Agent classification reflects observed score-range overlap. The gateway exposed an undated model alias. Provider billing is unavailable."
       }
     ]
   }

@@ -1,6 +1,9 @@
-# Acceptance status
+# Historical record — Acceptance status
 
-This adapter remains **Draft**. The Oracle baseline and recorded model scores are
+This file describes an earlier experiment. See the [current comparison](../README.md#comparison-with-original-benchmark-parity) for the fresh paired runs. The historical findings are preserved below.
+
+
+At the time of this experiment, the adapter was a draft. The Oracle baseline and recorded model scores are
 retained as experiment observations, not evidence of merge readiness. The review
 uses adapter contract v1 at `01c00a6bdf7f2c6d1a1aaeb85c1197db62f0423c`.
 

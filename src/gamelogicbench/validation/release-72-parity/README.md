@@ -1,4 +1,7 @@
-# GameLogicBench parity evidence
+# Historical record — GameLogicBench parity evidence
+
+This file describes an earlier experiment. See the [current comparison](../../README.md#comparison-with-original-benchmark-parity) for the fresh paired runs. The historical findings are preserved below.
+
 
 The 72-task submission targets a 24-task comparison. Each side uses Codex 0.144.1 with GPT-5 mini, high reasoning effort and a 3,600-second active solve budget. The model name is the reviewer gateway alias.
 
