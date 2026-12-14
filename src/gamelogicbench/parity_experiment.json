@@ -7,7 +7,7 @@
     "adapted_benchmark_size": 72,
     "parity_benchmark_size": 24,
     "number_of_runs": 3,
-    "original_parity_repo": "https://github.com/NJU-LINK/GameLogicBench",
+    "original_parity_repo": "https://github.com/NJU-LINK/GameLogicBench/tree/10287322040bc72574f144cb40eccfd6ccb66936",
     "adapter_pr": [
       "https://github.com/harbor-index/adapters/pull/19"
     ],
@@ -81,6 +81,6 @@
         ]
       }
     ],
-    "notes": "Three paired rounds. Twenty tasks reuse verified prior scores; four tasks were newly evaluated through the reviewer API."
+    "notes": "Provisional only. The linked commit is the base of the earlier patched solve driver. Twenty scores per round were reused and four tasks were added. The release harness for generation is 979cd919689c8bba021ef56808887bc58e49f3db. The gateway alias was not snapshot-pinned. No frozen parity claim."
   }
 ]
