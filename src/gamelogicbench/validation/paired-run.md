@@ -42,3 +42,25 @@ The six-task pilot is excluded from the three-round metrics. The checker require
 Keep private logs, prompts, credentials, hidden cases and workspaces out of the public repository. Publish reviewed task-level records, configuration provenance, attempt accounting and Oracle summaries through the parity evidence process. Link the actual evidence PR once it exists. Reported tool costs do not establish the billed gateway amount.
 
 Run the rollout audit on each stage. It checks the recorded CLI, provider, model alias, reasoning effort, working directory and exact user message hashes from both Codex sessions. Differences in any of these fields warrant investigation even when the scores overlap.
+
+## Local three-round runner
+
+`validation/run_stage.py` targets the isolated macOS Colima profile `glb-review`. Run from the adapter root. The work directory must be mounted at the same path in the VM. Prepare the following inputs.
+
+- `upstream/` contains an export of the release harness. Its `tasks/` points to the clean pinned task repository. Install its Python dependencies for Linux in `linux-deps/`.
+- `runtime/bin/harbor` is installed from Harbor commit `956fcb575dcc0cc21810c18445f68f38a4efb22a`. The adapter generator is from `f7986621d2d5d43377412d495587ea9b42b4fd65`. Verify the exports and installed sources against Git. The checker and launcher are fingerprinted separately.
+- `paired-tasks/` contains the fixed split generated using `--allow-host app.ppapi.ai --runtime-image glb-review:codex-0.144.1`. The image contains the shared runtime, Codex 0.144.1 and ripgrep.
+- `experiment/pilot/` is the completed calibration with its original lock, raw trials and check report. The pilot used the native search defaults. The formal launcher explicitly disables web search and enables unified execution on the native side to match Harbor. It passes the registry in memory via stdin. No solve or grading logic is changed.
+- `formal/` is reserved for the new three rounds. The stage lock includes the hash of the excluded pilot report. Only the driver and checker hashes can differ from the pilot. All three formal rounds require identical locks. The driver checksum is SHA-256 of the concatenated hex digests in the launcher's `FILES` order.
+
+Use the approved gateway credential via `OPENAI_API_KEY` and set `DOCKER_HOST` to the profile socket. The first command only inspects configuration. The second starts paid calls. Run each round once, in order, after reviewing the preceding checks. An interrupted run needs inspection. Existing stage directories are protected against overwriting.
+
+```bash
+uv run python validation/run_stage.py "$WORK" round-1
+uv run python validation/run_stage.py "$WORK" round-1 --execute
+# Repeat for round-2 and round-3, then summarize only the formal trials.
+uv run python -m gamelogicbench.paired report "$WORK/paired-tasks" \
+  --run "$WORK/formal" --checked-pilot "$WORK/experiment/pilot"
+```
+
+The configured context window is 400,000. Check the effective context window in both CLI logs because the model can impose a lower value. The rollout audit compares the recorded base instructions, developer messages, user messages and tool settings. It normalizes only the two container-specific paths to built-in Codex skills. It does not prove that an alias resolved to the same backend at all times.

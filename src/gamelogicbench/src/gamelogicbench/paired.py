@@ -161,6 +161,8 @@ def main():
     parser.add_argument("dataset", type=Path)
     parser.add_argument("--run", type=Path)
     parser.add_argument("--stage", choices=STAGES)
+    parser.add_argument("--checked-pilot", type=Path,
+                        help="A completed, excluded calibration stage from before driver alignment")
     args = parser.parse_args()
     tasks = inventory(args.dataset)
     if args.action == "inventory":
@@ -180,14 +182,27 @@ def main():
     rounds = []
     previous = None
     for name, ids in STAGES.items():
-        stage = run / name
+        calibration = name == "pilot" and args.checked_pilot is not None
+        stage = args.checked_pilot if calibration else run / name
+        if calibration:
+            require(args.stage != "pilot" and (stage / "checked.json").is_file(),
+                    "An external pilot must already be checked")
+            require(not (run / "pilot").exists(), "Conflicting pilots")
+            lock["pilot_sha256"] = digest(stage / "checked.json")
         if args.action == "begin" and args.stage == name:
             stage.mkdir(mode=0o700)
             save(stage / "start.json", {"lock": lock, "ids": ids,
                                        "started": datetime.now(timezone.utc).isoformat()})
             return
         start = read(stage / "start.json")
-        require(start["lock"] == lock and start["ids"] == list(ids), f"Lock drift: {name}")
+        expected_lock = lock.copy()
+        if calibration:
+            # The pilot never contributes to a reported score. Only launcher and
+            # checker revisions may change before freezing the first full round.
+            expected_lock.pop("pilot_sha256")
+            for key in ("driver_sha256", "checker"):
+                expected_lock[key] = start["lock"][key]
+        require(start["lock"] == expected_lock and start["ids"] == list(ids), f"Lock drift: {name}")
         require(previous is None or start["started"] >= previous, "Overlapping stages")
         pair = {s: {} for s in SIDES}
         for task in ids:
@@ -202,6 +217,7 @@ def main():
             save(report, {"checked": datetime.now(timezone.utc).isoformat(), "pair": pair})
         checked = read(report)
         require(checked["pair"] == pair, f"Results changed: {name}")
+        require(start["started"] <= checked["checked"], "Invalid check time")
         previous = checked["checked"]
         if args.action == "check" and args.stage == name:
             print(f"{name}: {len(ids)} tasks checked on each side")
