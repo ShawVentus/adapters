@@ -86,6 +86,8 @@ We ran a six-task calibration on both sides and excluded it from the scores. Eac
 
 Scores are mean ± sample SEM in percentage points. Original rounds scored 12.50%, 20.83%, 12.50%. Harbor rounds scored 16.67%, 16.67%, 4.17%. All four observed score ranges overlap. Neither side solved a repo task, so that category alone provides little information about equivalence. [Per-category results](validation/paired-evidence/results_collection/metrics.json)
 
+**Round 3 and supplemental round 4.** Harbor dropped from 4/24 to 1/24. We then repeated all 24 tasks on both sides. Both scored 3/24 in the follow-up. The primary table above remains a three-round comparison. See the [variance analysis, selected interactions and source-record caveat](validation/run-variance-analysis.md).
+
 **Model provenance.** Both sides used the same Codex binary, gateway, model name, high effort, 3,600-second solve budget and stdin prompts. The gateway exposed only `gpt-5-mini`. We could not independently confirm a dated backend snapshot. Matching score ranges address the statistical criterion only.
 
 **Execution records.** The original [harness](https://github.com/NJU-LINK/GameLogicBench/tree/979cd919689c8bba021ef56808887bc58e49f3db) and [tasks](https://github.com/NJU-LINK/GameLogicBench-Tasks/tree/fcc0b01fcc2fd2d95998478152222e6ab916fcdf) are pinned. The launcher, runtime image and generated task digests were identical across all three scored rounds. The offline checker was updated to verify two native VM clock discrepancies using [host timestamps and hashes](validation/paired-evidence/results_collection/clock-evidence.json). Only previously unstarted tasks were launched after a pause. We retained every attempt.
