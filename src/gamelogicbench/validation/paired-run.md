@@ -64,3 +64,9 @@ uv run python -m gamelogicbench.paired report "$WORK/paired-tasks" \
 ```
 
 The configured context window is 400,000. Check the effective context window in both CLI logs because the model can impose a lower value. The rollout audit compares the recorded base instructions, developer messages, user messages and tool settings. It normalizes only the two container-specific paths to built-in Codex skills. It does not prove that an alias resolved to the same backend at all times.
+
+### Host and guest timestamps
+
+A native status timestamp outside the stage window blocks collection. If host and guest clocks disagree, preserve the original timestamps. A native-only clock receipt binds host file creation times and SHA-256 hashes for the launch log, prompt, trajectory and status to one task. The checker requires creation in order within the stage and a separately observed offset within two seconds of the status discrepancy, bounded to two minutes. Review the time observations and the underlying files independently. This path cannot repair absent trials, changed prompts or missing verdicts.
+
+A postprocessing-only checker update is documented in `validator-revision.json` with the original stage manifest hash, old and new checker hashes and reason. The original manifest remains intact. The three-round check continues to require an identical execution driver, image, dataset, model alias and settings across all rounds.

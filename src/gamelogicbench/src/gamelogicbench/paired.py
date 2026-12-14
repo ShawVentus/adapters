@@ -99,6 +99,30 @@ def single(paths):
     return files[0]
 
 
+def check_time(stage, task, side, path, finished):
+    started = datetime.fromisoformat(read(stage / "start.json")["started"])
+    now = datetime.now(timezone.utc)
+    if started <= finished <= now:
+        return None
+    # The original process runs in a VM. Never silently widen the time window.
+    # A receipt binds the host observations to immutable files for offline replay.
+    receipt = stage / f"{task}.host-clock.json"
+    require(side == "original" and receipt.is_file(), f"Clock discrepancy: {task}")
+    proof = read(receipt)
+    files = [stage / f"{task}.original.log", path.parent / "prompt.txt",
+             path.parent / "trajectory.jsonl", path]
+    times = []
+    for file in files:
+        record = proof[file.name]
+        require(record["sha256"] == digest(file), f"Clock evidence changed: {task}")
+        times.append(datetime.fromisoformat(record["host_created"]))
+    require(started <= times[0] <= times[1] <= times[2] <= times[3] <= now,
+            f"Invalid host creation order: {task}")
+    require(abs((times[3] - finished).total_seconds() - proof["offset_seconds"]) < 2
+            and abs(proof["offset_seconds"]) <= 120, f"Unverified VM clock: {task}")
+    return digest(receipt)
+
+
 def collect(stage, task, side, expected, lock):
     base = stage / side
     if side == "original":
@@ -131,10 +155,10 @@ def collect(stage, task, side, expected, lock):
     if side == "harbor":
         require(data["verifier_result"]["rewards"]["reward"] == reward, "Inconsistent reward")
     finished = datetime.fromisoformat(data["finished_at"])
-    require(datetime.fromisoformat(read(stage / "start.json")["started"]) <= finished <=
-            datetime.now(timezone.utc), f"Stale or future result: {task}")
+    receipt = check_time(stage, task, side, path, finished)
     tokens = usage.get("usage") or usage
-    return {"reward": reward, "result_sha256": digest(path),
+    return {**({"clock_receipt_sha256": receipt} if receipt else {}),
+            "reward": reward, "result_sha256": digest(path),
             "input_tokens": tokens.get("input_tokens", tokens.get("n_input_tokens")),
             "output_tokens": tokens.get("output_tokens", tokens.get("n_output_tokens")),
             "cached_tokens": tokens.get("cached_input_tokens", tokens.get("n_cache_tokens")),
@@ -202,6 +226,15 @@ def main():
             expected_lock.pop("pilot_sha256")
             for key in ("driver_sha256", "checker"):
                 expected_lock[key] = start["lock"][key]
+        # An offline validator revision can be recorded separately. No override
+        # is allowed for the driver, model, prompts, image or any run setting.
+        revision = stage / "validator-revision.json"
+        if revision.exists():
+            note = read(revision)
+            require(note["start_sha256"] == digest(stage / "start.json") and
+                    note["new_checker"] == digest(Path(__file__)) and note["reason"],
+                    "Invalid validator revision")
+            expected_lock["checker"] = note["original_checker"]
         require(start["lock"] == expected_lock and start["ids"] == list(ids), f"Lock drift: {name}")
         require(previous is None or start["started"] >= previous, "Overlapping stages")
         pair = {s: {} for s in SIDES}

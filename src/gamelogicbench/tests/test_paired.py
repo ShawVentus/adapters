@@ -58,3 +58,34 @@ class PairedChecks(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 save(path, {})
             self.assertEqual(json.loads(path.read_text()), cfg)
+
+
+class ClockEvidence(unittest.TestCase):
+    def test_clock_skew_needs_a_bound_native_receipt(self):
+        from datetime import datetime, timedelta, timezone
+        from gamelogicbench.paired import check_time, digest
+
+        with tempfile.TemporaryDirectory() as temp:
+            stage = Path(temp)
+            now = datetime.now(timezone.utc)
+            save(stage / "start.json", {"started": (now-timedelta(seconds=20)).isoformat()})
+            path = stage / "status.json"
+            finished = now-timedelta(seconds=75)
+            with self.assertRaisesRegex(ValueError, "Clock discrepancy"):
+                check_time(stage, "task", "original", path, finished)
+            proof = {"offset_seconds": 70}
+            for i, name in enumerate(("task.original.log", "prompt.txt", "trajectory.jsonl", "status.json")):
+                f = stage / name
+                f.write_text(name)
+                proof[name] = dict(sha256=digest(f),
+                                   host_created=(now-timedelta(seconds=8-i)).isoformat())
+            receipt = stage / "task.host-clock.json"
+            save(receipt, proof)
+            self.assertEqual(check_time(stage, "task", "original", path, finished), digest(receipt))
+            with self.assertRaisesRegex(ValueError, "Clock discrepancy"):
+                check_time(stage, "task", "harbor", path, finished)
+            with self.assertRaisesRegex(ValueError, "Unverified VM clock"):
+                check_time(stage, "task", "original", path, finished-timedelta(hours=1))
+            path.write_text("changed")
+            with self.assertRaisesRegex(ValueError, "Clock evidence changed"):
+                check_time(stage, "task", "original", path, finished)
