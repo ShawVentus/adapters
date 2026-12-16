@@ -1,7 +1,8 @@
-from pathlib import Path
 import tempfile
-from types import SimpleNamespace
+import tomllib
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 from gamelogicbench.adapter import GameLogicBenchAdapter
@@ -45,9 +46,16 @@ class PlatformTests(unittest.TestCase):
                 (source.tasks/task_id).mkdir(parents=True)
                 (source.tasks/task_id/'task.yaml').write_text('name: '+task_id)
                 source.files[(task_id, 'game')] = [Path('addon.gdextension')] if native else []
-                adapter = GameLogicBenchAdapter(source, root/'output', task_ids=[task_id])
+                hosts = ('model.example.org',) if native else ()
+                adapter = GameLogicBenchAdapter(source, root/'output', task_ids=[task_id], allowed_hosts=hosts)
                 destination = root/'generated'/task_id
                 adapter._write_task(destination, task_id, evaluation, agent)
+                task = tomllib.loads((destination/'task.toml').read_text())
+                self.assertNotIn('network_mode', task['environment'])
+                self.assertNotIn('allowed_hosts', task['environment'])
+                self.assertEqual(task['agent']['network_mode'], 'allowlist' if hosts else 'no-network')
+                self.assertEqual(task['agent']['allowed_hosts'], list(hosts))
+                self.assertEqual(task['verifier']['environment']['network_mode'], 'no-network')
                 self.assertEqual((destination/'LICENSE-HARNESS').read_text(), 'Harness MIT')
                 self.assertIn('Harness MIT', (destination/'README.md').read_text())
                 for filename in ('LICENSE', 'LICENSE-CC-BY-4.0', 'NOTICE.md'):

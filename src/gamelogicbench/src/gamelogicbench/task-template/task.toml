@@ -21,8 +21,6 @@ $license_notice
 
 [environment]
 os = "linux"
-network_mode = "$agent_network_mode"
-allowed_hosts = $allowed_hosts
 cpus = $solve_cpus
 memory_mb = $solve_memory_mb
 

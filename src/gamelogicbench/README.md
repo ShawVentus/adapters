@@ -43,7 +43,7 @@ GameLogicBench is sourced from NJU-LINK. The upstream harness and the original b
 
 ## Run Evaluation / Harness
 
-The registry entry is pending. The [publication-package Oracle report](validation/release-72-github-oracle.json) records 72/72 full rewards and 1,474/1,474 passing cases. Each executed task digest matches the manifest submitted in [dataset PR #302](https://github.com/harbor-framework/harbor-datasets/pull/302/commits/b4fa685c0618e3fb34cd155730208a3f0ffd295e). Generated task Dockerfiles include the runtime build and can run on a clean Docker backend.
+The registry entry is pending. The [publication-package Oracle report](validation/release-72-github-oracle.json) records 72/72 full rewards and 1,474/1,474 passing cases. Each executed task digest matches the manifest submitted in [dataset PR #302](https://github.com/harbor-framework/harbor-datasets/pull/302/commits/b4fa685c0618e3fb34cd155730208a3f0ffd295e). That run predates the setup network change. The new task digests differ. See the [registry checks](validation/registry-checks.md).
 
 The [51-task reference validation](validation/release-51-reference.json) records
 51/51 full Harbor Oracle rewards (1,055/1,055 cells), 51/51 zero rewards for
@@ -55,6 +55,12 @@ Harbor 0.27.0, with zero exceptions or retries.
 ```bash
 harbor trial start -p ../../datasets/gamelogicbench-poc/atom_active_frames -a oracle
 harbor run -c run_gamelogicbench.yaml
+```
+
+Use a backend that can switch network policies after setup. The environment uses Harbor's default public network during setup so installed agents can fetch dependencies. During the solve, the task requests `no-network` by default and Harbor adds the installed agent's inference endpoint. The separate verifier stays offline. No prebuilt Codex image is required. The generator option `--allow-host` changes only the solve policy. With provider credentials exported locally, run an installed agent directly on a registry checkout:
+
+```bash
+harbor trial start -p "$DATASET/atom_dodge_hold" -a codex -m openai/gpt-5-mini --agent-kwarg version=0.144.1
 ```
 
 The bundled run config targets the full generated dataset. It starts two concurrent trials and uses sequential seed evaluation within each verifier.
@@ -75,6 +81,8 @@ uv run gamelogicbench --harness-dir "$GLB_HARNESS" --tasks-dir "$GLB_TASKS" \
 Use `--limit N` to select a sorted prefix and `--overwrite` to regenerate tasks in place. To avoid mixing subsets, use a clean output directory for each independent run. Generated folders include the benchmark materials and the upstream notices. Preserve those notices and the non-commercial label when staging the dataset.
 
 ## Comparison with Original Benchmark (Parity)
+
+The three fresh rounds and supplemental round used Harbor `956fcb575dcc0cc21810c18445f68f38a4efb22a` without the historical Harbor 0.23.0 stdin patch. The paired runs used preinstalled Codex and an explicit gateway allowlist. Their task digests differ from the registry packages.
 
 The comparison uses [24 fixed tasks](src/gamelogicbench/parity_task_ids.txt) out of 72, with 10 atom, 8 combo and 6 repo tasks. The first 20 were selected by ranking SHA-256 hashes of `gamelogicbench-parity-release-51:<task_id>` within each task category. Four additions cover rendered lighting, live character physics and single-module and multi-file replacement.
 
@@ -98,10 +106,11 @@ Scores are mean ± sample SEM in percentage points. Original rounds scored 12.50
 
 The shared dataset rejected both pushes to [draft #363](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/363). Its existing 1,347,979 files already exceed the one-million-file cap. The 33 new files would bring the total to 1,348,012. The draft contains no results, so `parity_pr` stays null. The linked public mirror and this PR contain the same reviewed files.
 
-To reproduce the comparison, prepare the runtime and calibration as described in the procedure above. The stage commands with `--execute` call the configured model provider.
+For reproduction, build the [ARM64 parity image](validation/parity-runtime/README.md) and tag it with the name used below. Set `PARITY_ADAPTER` to the `src/gamelogicbench` directory of [adapter f798662](https://github.com/ShawVentus/adapters/tree/f7986621d2d5d43377412d495587ea9b42b4fd65/src/gamelogicbench) to generate inputs with the original setup policy. Return to the current adapter for the calibration and stage commands in the procedure above. The stage commands with `--execute` call the configured model provider.
 
 ```bash
-uv run gamelogicbench --harness-dir "$GLB_HARNESS" --tasks-dir "$GLB_TASKS" \
+docker tag gamelogicbench-parity:codex-0.144.1 glb-review:codex-0.144.1
+uv run --project "$PARITY_ADAPTER" gamelogicbench --harness-dir "$GLB_HARNESS" --tasks-dir "$GLB_TASKS" \
   --split parity --output-dir "$WORK/paired-tasks" \
   --allow-host app.ppapi.ai --runtime-image glb-review:codex-0.144.1
 for stage in round-1 round-2 round-3; do
@@ -114,6 +123,8 @@ uv run python -m gamelogicbench.paired report "$WORK/paired-tasks" \
 The earlier [20+4 comparison](validation/release-72-parity/README.md) and [8/8/8 sample](validation/acceptance.md) remain for provenance. Neither contributes to the table above.
 
 ## Notes & Caveats
+
+**Grading limitation for 17 repository tasks.** The submitted modules and the game recorder run in the same process. A separate judge checks the format and bounds of the resulting trace and calculates the verdict. It cannot independently verify that the reported events actually occurred. This also applies to interference flags recorded by the worker. Treat these scores as conditional on an honest recorder. Avoid using these tasks for adversarial evaluation without independent observation. [Task list and public-cell controls](validation/registry-checks.md#observation-boundary)
 
 - The upstream harness starts a container per seed. The adapter starts one separate verifier container per trial and isolates sequential seed executions inside it. Check the target backend's isolation and egress policy before using the adapter with models.
 - The final candidate includes the 21 tasks excluded from the first release. The [historical exclusion list](excluded_tasks.json) describes the first 51-task candidate.
