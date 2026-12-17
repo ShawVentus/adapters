@@ -2,6 +2,8 @@
 
 ## Setup and package identity
 
+This report refers to [dataset commit d5ee302](https://github.com/ShawVentus/harbor-datasets/tree/d5ee30244ba75a6a62283986f764c7d570c5cb8b/datasets/gamelogicbench). The later [controller changes](controller-rpc.md) update verifier files and package digests. The two trial locks below remain tied to d5ee302.
+
 The original [72-task Oracle audit](release-72-github-oracle.json) belongs to dataset commit `b4fa685`. For each of its 72 packages we removed only the two network fields from `[environment]`. We checked both sets of 72 digests against the corresponding manifests and compared 56,363 files from a fresh full generation with the proposed dataset checkout. The task prompts, Dockerfiles, solutions and grading files are unchanged. The original Oracle run remains historical.
 
 The setup baseline now defaults to public, the solve requests no network plus the installed agent's inference endpoint, and the separate verifier has no network. Use a backend with dynamic policy support. Both trials used the dataset checkout directly, with no image substitution or task-level host override. Harbor `956fcb575dcc0cc21810c18445f68f38a4efb22a` installed Codex 0.144.1 at setup. We used `openai/gpt-5-mini`, high reasoning effort and the same gateway as the paired runs. A first setup attempt stopped before inference on both tasks because the local VM lacked a working DNS resolver. After restoring VM DNS we ran each task once with retries disabled.

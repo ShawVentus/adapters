@@ -100,7 +100,7 @@ Scores are mean ± sample SEM in percentage points. Original rounds scored 12.50
 
 **Execution records.** The original [harness](https://github.com/NJU-LINK/GameLogicBench/tree/979cd919689c8bba021ef56808887bc58e49f3db) and [tasks](https://github.com/NJU-LINK/GameLogicBench-Tasks/tree/fcc0b01fcc2fd2d95998478152222e6ab916fcdf) are pinned. The launcher, runtime image and generated task digests were identical across all three scored rounds. The offline checker was updated to verify two native VM clock discrepancies using [host timestamps and hashes](validation/paired-evidence/results_collection/clock-evidence.json). Only previously unstarted tasks were launched after a pause. We retained every attempt.
 
-**Evaluator check.** 6 pairs produced different whole-task rewards. Each saved answer was graded by the opposite evaluator. All 218 cell verdicts agreed with the first evaluation of that answer. [Cross-grading summary](validation/paired-evidence/results_collection/crossgrade.json)
+**Evaluator check.** 6 pairs produced different whole-task rewards. Each saved answer was graded by the opposite evaluator. All 218 cell verdicts agreed with the first evaluation of that answer. The six disagreement pairs covered three atom tasks (`atom_production_queue`, `atom_dice_read`, `atom_dodge_hold`) and three combo tasks (`combo_chaser`, `combo_escort_tow`, `combo_sweep_collision`). No repository task entered this check because all six sampled repository tasks received zero whole-task reward on both sides in every round. [Cross-grading summary](validation/paired-evidence/results_collection/crossgrade.json)
 
 [Reproduction procedure](validation/paired-run.md) · [Reviewed trial records](validation/paired-evidence/README.md) · [Verified Hugging Face mirror](https://huggingface.co/datasets/WentianShaw/gamelogicbench-harbor-parity/tree/fb52f9b2e0fcea1d7d7354fc893e48085d8e7c35/runs/2026-12-14/adapters/gamelogicbench)
 
@@ -122,13 +122,16 @@ uv run python -m gamelogicbench.paired report "$WORK/paired-tasks" \
 
 The earlier [20+4 comparison](validation/release-72-parity/README.md) and [8/8/8 sample](validation/acceptance.md) remain for provenance. Neither contributes to the table above.
 
+The [Godot callback regression checks](validation/controller-rpc.md) cover the subsequent proxy compatibility changes. The saved paired and registry trials retain their original package digests.
+
 ## Notes & Caveats
 
 **Grading limitation for 17 repository tasks.** The submitted modules and the game recorder run in the same process. A separate judge checks the format and bounds of the resulting trace and calculates the verdict. It cannot independently verify that the reported events actually occurred. This also applies to interference flags recorded by the worker. Treat these scores as conditional on an honest recorder. Avoid using these tasks for adversarial evaluation without independent observation. [Task list and public-cell controls](validation/registry-checks.md#observation-boundary)
 
 - The upstream harness starts a container per seed. The adapter starts one separate verifier container per trial and isolates sequential seed executions inside it. Check the target backend's isolation and egress policy before using the adapter with models.
 - The final candidate includes the 21 tasks excluded from the first release. The [historical exclusion list](excluded_tasks.json) describes the first 51-task candidate.
-- The verifier supervisor writes the task reward using the trusted judge's results. Missing or unusable judge results produce an explicit infrastructure failure.
+- The verifier supervisor writes the task reward using the trusted judge's results. When the verdict file is missing, `read_verdict` scores a detected out-of-memory kill as `killed_oom` and exit 1 or an abnormal engine signal (SIGABRT, SIGBUS, SIGFPE, SIGILL or SIGSEGV, including 128 + signal) as `crashed`. Both count as failed cells. Other missing-file exits, including 0 and 127, raise `VerifierError` and leave no reward.
+- Aggregate the Boolean `passed` field in `cells.jsonl`. A task earns 1 only when every cell is true. A null value indicates an unusable verdict and aborts grading. The diagnostic `outcome` can read `pass` even when `passed` is false, for example with an empty JSON object and exit 1.
 - Verifier logs include Godot diagnostics and a private `cells.jsonl` with every scenario/seed verdict. Keep these detailed logs private; publish only reviewed summaries and terminal screenshots.
 - Source checkouts must match the fixed SHAs below and have clean tracked files. Generation copies Git-tracked assets only.
 - NJU-LINK approved public Harbor hosting at the pinned revisions. Preserve the notices and licenses listed above in every published task package.

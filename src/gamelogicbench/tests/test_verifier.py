@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import signal
 from pathlib import Path
 import sys
 import tempfile
@@ -46,6 +47,11 @@ class VerifierTests(unittest.TestCase):
                 [{'name': 'x():\n\tOS.execute("sh", [])\nfunc y', 'arguments': 0}],
                 [{'name': 'x', 'arguments': True}],
                 [{'name': 'x', 'arguments': 17}],
+                [{'name': 'x', 'arguments': 1, 'optional': True}],
+                [{'name': 'x', 'arguments': 1, 'optional': -1}],
+                [{'name': 'x', 'arguments': 1, 'optional': 2}],
+                [{'name': 'x', 'arguments': 1, 'optional': '0'}],
+                [{'name': 'x', 'arguments': 1, 'default_args': [None]}],
                 [{'name': 'x', 'arguments': 0}] * 2,
                 {'name': 'x', 'arguments': 0},
             ):
@@ -160,6 +166,23 @@ class VerifierTests(unittest.TestCase):
                 evaluate_cell.side_effect = [verifier.Verdict('infra_error', None)]
                 with self.assertRaises(verifier.VerifierError):
                     verifier.evaluate()
+
+    def test_missing_output_and_boolean_verdict(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'result.json'
+            uid = path.parent.stat().st_uid
+            cell = verifier.Cell('baseline', 1, '', 'public')
+            for code in (1, -signal.SIGSEGV, 128 + signal.SIGABRT):
+                self.assertEqual(verifier.read_verdict(path, uid, cell, code, False),
+                                 verifier.Verdict('crashed', False))
+            self.assertEqual(verifier.read_verdict(path, uid, cell, 1, True),
+                             verifier.Verdict('killed_oom', False))
+            for code in (0, 127):
+                with self.assertRaises(verifier.VerifierError):
+                    verifier.read_verdict(path, uid, cell, code, False)
+            path.write_text('{}')
+            self.assertEqual(verifier.read_verdict(path, uid, cell, 1, False),
+                             verifier.Verdict('pass', False))
 
     def test_verdict_rejects_symlink_and_inconsistent_exit(self):
         with tempfile.TemporaryDirectory() as temporary:
