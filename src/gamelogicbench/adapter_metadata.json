@@ -34,8 +34,8 @@
         "parity_unmatching_agents": [
           "None"
         ],
-        "parity_costs": null,
-        "notes": "Dataset PR #302 proposes 72 tasks. Agent classification reflects observed score-range overlap. The gateway exposed an undated model alias. Provider billing is unavailable."
+        "parity_costs": "$5.65",
+        "notes": "Dataset PR #302 proposes 72 tasks. Agent classification reflects observed score-range overlap. The gateway exposed an undated model alias. Estimated model cost for 144 scored trials using recorded token counts and OpenAI GPT-5 mini list prices; actual Harbor gateway charges are unavailable."
       }
     ]
   }
